@@ -4,20 +4,21 @@
 사용량은 키와 값을 UTF-8로 바꾼 바이트 수의 합입니다.
 
 ```text
-$ python check_limit.py
+$ python scripts/verify_limit.py
 상한 20
-SET color red (8바이트) → 사용량 8, 남은 키 ['color'], 이번에 비운 키 []
-SET fruit apple (10바이트) → 사용량 18, 남은 키 ['color', 'fruit'], 이번에 비운 키 []
-SET city seoul (9바이트) → 사용량 19, 남은 키 ['city', 'fruit'], 이번에 비운 키 ['color']
-SET pet cat (6바이트) → 사용량 15, 남은 키 ['city', 'pet'], 이번에 비운 키 ['fruit']
-SET drink tea (8바이트) → 사용량 14, 남은 키 ['drink', 'pet'], 이번에 비운 키 ['city']
-SET sea blue (7바이트) → 사용량 15, 남은 키 ['drink', 'sea'], 이번에 비운 키 ['pet']
-저장 시도 6건
-실제로 사라진 키 4건: ['color', 'fruit', 'city', 'pet']
-evicted_keys 4
-남은 키를 직접 더한 값 15, used_memory 15 (상한 20 이하)
-제거 수 일치
+| 순서 | 저장 | 크기 | 사용량 | 남은 키 | 이번에 비운 키 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | color=red | 8 | 8 | color | - |
+| 2 | fruit=apple | 10 | 18 | color, fruit | - |
+| 3 | city=seoul | 9 | 19 | fruit, city | color |
+| 4 | pet=cat | 6 | 15 | city, pet | fruit |
+| 5 | drink=tea | 8 | 14 | pet, drink | city |
+| 6 | sea=blue | 7 | 15 | drink, sea | pet |
+실제로 사라진 키 4건, evicted_keys 4, 일치: True
+남은 키를 직접 더한 값 15, used_memory 15, 일치: True
 ```
+
+`keys()`가 돌려주는 순서는 해시맵의 칸 순서라서 사용 순서와 다릅니다.
 
 ## 결과 분석
 
@@ -27,3 +28,25 @@ evicted_keys 4
 - 실제로 사라진 키 4개와 `evicted_keys` 4가 같습니다.
 - 남은 키의 크기를 따로 더한 값(15)이 `used_memory`와 같아서, 지울 때 사용량도 정확히 빠진 것을 알 수 있습니다.
 - 사라진 순서는 저장한 순서(color → fruit → city → pet)와 같습니다. 중간에 조회하지 않았기 때문에 먼저 넣은 것이 가장 오래 쓰지 않은 것이었습니다.
+
+## used_memory와 실제 메모리의 차이
+
+미션 규칙에 따라 `used_memory`는 **키와 값의 바이트만** 셉니다. 해시맵 버킷, 연결 리스트 노드, `Record`, 힙 항목, 파이썬 객체 자체의 크기는 빠집니다. 그 차이가 얼마인지 `tracemalloc`으로 쟀습니다.
+
+> ▶️ AI(Claude)가 Windows 11, Python 3.14.7에서 실행한 값입니다. 버전과 PC에 따라 달라집니다.
+
+```text
+$ python scripts/measure_overhead.py
+| 키 수 | 값 길이 | 만료 | used_memory | 실제 할당 | 배수 | 키당 추가분 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10000 | 2 | 없음 | 90000 | 6283800 | 69.8 | 619 |
+| 10000 | 2 | 있음 | 90000 | 7168016 | 79.6 | 708 |
+| 10000 | 101 | 없음 | 1080000 | 6986984 | 6.5 | 591 |
+| 10000 | 101 | 있음 | 1080000 | 7362148 | 6.8 | 628 |
+| 10000 | 1001 | 없음 | 10080000 | 16236760 | 1.6 | 616 |
+| 10000 | 1001 | 있음 | 10080000 | 17340536 | 1.7 | 726 |
+```
+
+- 키 하나에 약 600~700바이트가 더 듭니다(해시맵 칸, `Entry`, `Node`, `Record`, 문자열 객체 머리 등).
+- 값이 2바이트면 실제 메모리는 `used_memory`의 70~80배이고, 1000바이트면 1.6~1.7배입니다.
+- 그래서 `maxmemory`는 **데이터 크기의 상한**이지 프로그램 메모리의 상한이 아닙니다. 실제 메모리를 제한하려면 키당 추가분도 계산에 넣어야 합니다.

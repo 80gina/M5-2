@@ -5,6 +5,22 @@
 - **LRU:** 메모리 상한을 넘으면 가장 오래 쓰지 않은 키부터 지웁니다.
 - **TTL:** 키마다 유효 시간을 정하고, 지나면 지웁니다.
 
+## 📚 미션 답안
+
+모든 답은 [docs/미션답안.md](docs/미션답안.md)에 모았습니다.
+
+| 질문 | 링크 |
+| --- | --- |
+| ✅ 해시맵과 연결 리스트를 합치면 사용 순서 갱신이 O(1)인 이유 | [답 보기](docs/미션답안.md#g1-해시맵과-연결-리스트를-합치면-사용-순서-갱신이-o1인-이유) |
+| ✅ 최소 힙이 만료 시간 관리에 맞는 이유 | [답 보기](docs/미션답안.md#g2-최소-힙이-만료-시간-관리에-맞는-이유) |
+| ▶️ 상한을 넘었을 때의 전체 흐름 | [답 보기](docs/미션답안.md#g3-상한을-넘었을-때의-전체-흐름) |
+| ✅ 만료와 사용 순서가 만나는 경계 규칙 | [답 보기](docs/미션답안.md#g4-만료와-사용-순서가-만나는-경계-규칙) |
+| 📏 used_memory와 실제 메모리 | [답 보기](docs/미션답안.md#m-메모리-산정과-실제-메모리) |
+| ⚖️ LRU와 LFU 공정 비교 | [답 보기](docs/미션답안.md#b-보너스-lru와-lfu-비교) |
+| ✏️ 만료 정리 방식과 이유 | [답 보기](docs/미션답안.md#w-만료-키를-정리하는-방식) |
+| 📋 기능 요구 확인 | [답 보기](docs/미션답안.md#r-기능-요구-확인) |
+| 🩺 사전평가 보완 | [답 보기](docs/미션답안.md#e-사전평가-보완) |
+
 ## 실행 방법
 
 Python 3.10 이상이 필요합니다. 설치할 패키지는 없습니다.
@@ -45,6 +61,7 @@ python main.py
 | `main.py` | 명령 입력과 처리 |
 | `store.py` | LRU와 TTL 규칙 |
 | `linked_list.py`, `hash_map.py`, `min_heap.py` | 5-1에서 그대로 가져온 자료구조 |
+| `scripts/` | 확인·측정 스크립트 4개 |
 | [docs/run.md](docs/run.md) | 실행 화면 |
 | [docs/verification-limit.md](docs/verification-limit.md) | 상한 유지 확인 |
 | [docs/verification-expire.md](docs/verification-expire.md) | 만료 규칙 확인 |
@@ -52,3 +69,8 @@ python main.py
 ## 보너스 과제
 
 LFU 비우기 정책 (`CONFIG SET maxmemory-policy lfu`): [docs/bonus-lfu.md](docs/bonus-lfu.md)
+
+## 발표 자료
+
+- 발표자료: [docs/발표자료.md](docs/발표자료.md)
+- 시연 시나리오: [docs/시연시나리오.md](docs/시연시나리오.md)

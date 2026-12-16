@@ -109,3 +109,121 @@ maxmemory:4
 evicted_keys:2
 mini-redis> quit
 ```
+
+## 6. INFO memory 세 항목의 뜻과 상한 0
+
+| 항목 | 뜻 |
+| --- | --- |
+| `used_memory` | 지금 저장된 키와 값의 UTF-8 바이트 합 (자료구조가 쓰는 메모리는 제외) |
+| `maxmemory` | 설정한 상한. `0`은 무제한 |
+| `evicted_keys` | 상한 때문에 비운 키의 누적 수 (만료·`DEL`은 세지 않음) |
+
+`python scripts/verify_flow.py`의 출력입니다. 상한이 0이면 아무것도 비우지 않습니다.
+
+```text
+mini-redis> CONFIG SET maxmemory 0
+OK
+mini-redis> SET color red
+OK
+mini-redis> SET fruit apple
+OK
+mini-redis> SET city seoul
+OK
+mini-redis> INFO memory
+used_memory:27
+maxmemory:0
+evicted_keys:0
+mini-redis> DBSIZE
+(integer) 3
+```
+
+## 7. 비우기 직전, 비우기, OOM을 한 흐름으로
+
+```text
+mini-redis> CONFIG SET maxmemory 20
+OK
+mini-redis> SET color red
+OK
+mini-redis> SET fruit apple
+OK
+mini-redis> INFO memory
+used_memory:18
+maxmemory:20
+evicted_keys:0
+mini-redis> SET city seoul
+OK
+mini-redis> INFO memory
+used_memory:19
+maxmemory:20
+evicted_keys:1
+mini-redis> SET note this-value-is-longer-than-the-cap
+(error) OOM command not allowed when used_memory > 'maxmemory'
+mini-redis> INFO memory
+used_memory:19
+maxmemory:20
+evicted_keys:1
+mini-redis> KEYS
+1. "city"
+2. "fruit"
+```
+
+| 시점 | used_memory | evicted_keys | 일어난 일 |
+| --- | --- | --- | --- |
+| `fruit` 저장 뒤 | 18 | 0 | 아직 상한 안 |
+| `city` 저장 뒤 | 19 | 1 | 27이 되어 `color`를 비움 |
+| OOM 뒤 | 19 | 1 | 너무 큰 쌍은 거절, 아무것도 안 바뀜 |
+
+## 8. 비운 순서표
+
+| 순서 | 저장한 것 | 비운 키 | 남은 키 |
+| --- | --- | --- | --- |
+| 1 | color=red | - | color |
+| 2 | fruit=apple | - | color, fruit |
+| 3 | city=seoul | color | fruit, city |
+| 4 | pet=cat | fruit | city, pet |
+| 5 | drink=tea | city | pet, drink |
+| 6 | sea=blue | pet | drink, sea |
+
+근거: [verification-limit.md](verification-limit.md)
+
+## 9. TTL 반환값마다 예시 두 개
+
+| 반환값 | 뜻 | 예시 |
+| --- | --- | --- |
+| 남은 초 | 만료 예정 | `city` 60, `fruit` 5 |
+| -1 | 만료 없음 | `pet`, `drink`(설정 전) |
+| -2 | 없는 키 | `none`, `drink`(만료 뒤) |
+
+```text
+mini-redis> SET city seoul
+OK
+mini-redis> SET fruit apple
+OK
+mini-redis> SET pet cat
+OK
+mini-redis> SET drink tea
+OK
+mini-redis> EXPIRE city 60
+(integer) 1
+mini-redis> EXPIRE fruit 5
+(integer) 1
+mini-redis> TTL city
+(integer) 60
+mini-redis> TTL fruit
+(integer) 5
+mini-redis> TTL pet
+(integer) -1
+mini-redis> TTL drink
+(integer) -1
+mini-redis> TTL none
+(integer) -2
+mini-redis> EXPIRE drink 1
+(integer) 1
+(2초 대기)
+mini-redis> TTL drink
+(integer) -2
+mini-redis> GET drink
+(nil)
+mini-redis> TTL fruit
+(integer) 3
+```

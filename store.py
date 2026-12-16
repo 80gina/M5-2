@@ -74,7 +74,8 @@ class Store:
             return -2
         if record.expire_at is None:
             return -1
-        return math.ceil(record.expire_at - self.clock())
+        # 소수 계산 오차로 5.0000000001이 6이 되지 않도록 먼저 반올림한다
+        return math.ceil(round(record.expire_at - self.clock(), 6))
 
     # ----- 저장과 조회 -----
     def set(self, key, value):
